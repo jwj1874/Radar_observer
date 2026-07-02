@@ -1,0 +1,346 @@
+<UserControl x:Class="wpf_observer.Views.OperationRealtimeDetectionMapView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:conv="clr-namespace:wpf_observer.Converters"
+             mc:Ignorable="d"
+             d:DesignHeight="300"
+             d:DesignWidth="300">
+
+    <UserControl.Resources>
+        <conv:SelectedTrackToStrokeConverter x:Key="SelectedTrackToStrokeConverter"/>
+        <conv:SelectedTrackToThicknessConverter x:Key="SelectedTrackToThicknessConverter"/>
+    </UserControl.Resources>
+
+    <Border CornerRadius="8"
+            Background="#09161C"
+            BorderBrush="#2A5A68"
+            BorderThickness="1"
+            ClipToBounds="True">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0"
+                    Padding="18,14"
+                    Background="#0F222B"
+                    BorderBrush="#244853"
+                    BorderThickness="0,0,0,1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel>
+                        <TextBlock Text="{Binding OperationMapTitleText}"
+                                   FontFamily="Bahnschrift SemiCondensed"
+                                   FontSize="24"
+                                   FontWeight="SemiBold"
+                                   Foreground="#E7F6F3"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center">
+                        <Border Margin="0,0,10,0"
+                                Padding="10,6"
+                                CornerRadius="4"
+                                Background="#0A171D"
+                                BorderBrush="#284F59"
+                                BorderThickness="1">
+                            <TextBlock Text="{Binding LatestSignalThetaText}"
+                                       FontFamily="Consolas"
+                                       FontSize="11"
+                                       Foreground="#D7F1EF"/>
+                        </Border>
+                        <Border Padding="10,6"
+                                CornerRadius="4"
+                                Background="#0A171D"
+                                BorderBrush="#284F59"
+                                BorderThickness="1">
+                            <TextBlock Text="{Binding LatestSignalPhiText}"
+                                       FontFamily="Consolas"
+                                       FontSize="11"
+                                       Foreground="#D7F1EF"/>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1"
+                  Background="#020A0E">
+                <Rectangle Fill="#041217"/>
+
+                <ScrollViewer x:Name="MapScrollViewer"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Disabled"
+                              PreviewMouseWheel="ScrollViewer_PreviewMouseWheel">
+                    <Canvas x:Name="MapCanvas"
+                            Width="{Binding OperationRadar.CanvasWidth}"
+                            Height="{Binding OperationRadar.CanvasHeight}"
+                            Background="Transparent"
+                            MouseLeftButtonDown="MapCanvas_MouseLeftButtonDown"
+                            MouseLeftButtonUp="MapCanvas_MouseLeftButtonUp"
+                            MouseMove="MapCanvas_MouseMove"
+                            MouseLeave="MapCanvas_MouseLeftButtonUp"
+                            RenderTransformOrigin="0,0">
+                        <Canvas.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="MapScaleTransform"
+                                                ScaleX="1"
+                                                ScaleY="1"/>
+                                <TranslateTransform x:Name="MapTranslateTransform"
+                                                    X="0"
+                                                    Y="0"/>
+                            </TransformGroup>
+                        </Canvas.RenderTransform>
+
+                        <Rectangle Width="{Binding OperationRadar.CanvasWidth}"
+                                   Height="{Binding OperationRadar.CanvasHeight}"
+                                   Fill="#38040E12"/>
+
+                        <Path Data="{Binding OperationRadar.OuterSectorPathData}"
+                              Fill="#091D24"
+                              Stroke="#245864"
+                              StrokeThickness="1.2"/>
+                        <Path Data="{Binding OperationRadar.MidSectorPathData}"
+                              Fill="#08161C"
+                              Stroke="#1E4954"
+                              StrokeThickness="1.0"/>
+                        <Path Data="{Binding OperationRadar.NearSectorPathData}"
+                              Fill="#071117"
+                              Stroke="#1A4049"
+                              StrokeThickness="0.8"/>
+                        <Path Data="{Binding OperationRadar.CoreSectorPathData}"
+                              Fill="#071117"
+                              Stroke="#285660"
+                              StrokeThickness="0.8"/>
+
+                        <Line X1="{Binding OperationRadar.PlotCenterX}"
+                              Y1="{Binding OperationRadar.PlotCenterY}"
+                              X2="{Binding OperationRadar.SectorCenterLineEndX}"
+                              Y2="{Binding OperationRadar.SectorCenterLineEndY}"
+                              Stroke="#1CC8D4D1"
+                              StrokeThickness="1"/>
+                        <Line X1="{Binding OperationRadar.PlotCenterX}"
+                              Y1="{Binding OperationRadar.PlotCenterY}"
+                              X2="{Binding OperationRadar.SectorLeftBoundaryEndX}"
+                              Y2="{Binding OperationRadar.SectorLeftBoundaryEndY}"
+                              Stroke="#124F5B"
+                              StrokeThickness="0.8"/>
+                        <Line X1="{Binding OperationRadar.PlotCenterX}"
+                              Y1="{Binding OperationRadar.PlotCenterY}"
+                              X2="{Binding OperationRadar.SectorRightBoundaryEndX}"
+                              Y2="{Binding OperationRadar.SectorRightBoundaryEndY}"
+                              Stroke="#124F5B"
+                              StrokeThickness="0.8"/>
+                        <TextBlock Canvas.Left="{Binding OperationRadar.NorthLabelX}" Canvas.Top="{Binding OperationRadar.NorthLabelY}" Text="0" FontFamily="Consolas" FontSize="12" Foreground="#86A8AE"/>
+                        <TextBlock Canvas.Left="{Binding OperationRadar.SectorLeftLabelX}" Canvas.Top="{Binding OperationRadar.SectorLeftLabelY}" Text="-40" FontFamily="Consolas" FontSize="12" Foreground="#86A8AE"/>
+                        <TextBlock Canvas.Left="{Binding OperationRadar.SectorRightLabelX}" Canvas.Top="{Binding OperationRadar.SectorRightLabelY}" Text="+40" FontFamily="Consolas" FontSize="12" Foreground="#86A8AE"/>
+                        <TextBlock Canvas.Left="{Binding OperationRadar.MaxRangeLabelX}" Canvas.Top="{Binding OperationRadar.MaxRangeLabelY}" Text="{Binding OperationRadar.MaxRangeLabelText}" FontFamily="Consolas" FontSize="10" Foreground="#7FB0B7"/>
+                        <TextBlock Canvas.Left="{Binding OperationRadar.MidRangeLabelX}" Canvas.Top="{Binding OperationRadar.MidRangeLabelY}" Text="{Binding OperationRadar.MidRangeLabelText}" FontFamily="Consolas" FontSize="10" Foreground="#7FB0B7"/>
+                        <TextBlock Canvas.Left="{Binding OperationRadar.NearRangeLabelX}" Canvas.Top="{Binding OperationRadar.NearRangeLabelY}" Text="{Binding OperationRadar.NearRangeLabelText}" FontFamily="Consolas" FontSize="10" Foreground="#7FB0B7"/>
+                        <TextBlock Canvas.Left="{Binding OperationRadar.CoreRangeLabelX}" Canvas.Top="{Binding OperationRadar.CoreRangeLabelY}" Text="{Binding OperationRadar.CoreRangeLabelText}" FontFamily="Consolas" FontSize="10" Foreground="#7FB0B7"/>
+
+                        <Ellipse Width="14"
+                                 Height="14"
+                                 Fill="#72E6E1"
+                                 Stroke="#D7F1EF"
+                                 StrokeThickness="1.4"
+                                 Canvas.Left="{Binding OperationRadar.CenterMarkerLeft}"
+                                 Canvas.Top="{Binding OperationRadar.CenterMarkerTop}"/>
+
+                        <ItemsControl ItemsSource="{Binding Tracks}"
+                                      IsHitTestVisible="False">
+                            <ItemsControl.Style>
+                                <Style TargetType="ItemsControl">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsTrackDisplayEnabled}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Canvas.Left" Value="0"/>
+                                    <Setter Property="Canvas.Top" Value="0"/>
+                                    <Setter Property="Width"
+                                            Value="{Binding DataContext.OperationRadar.CanvasWidth, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                    <Setter Property="Height"
+                                            Value="{Binding DataContext.OperationRadar.CanvasHeight, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Canvas Width="{Binding DataContext.OperationRadar.CanvasWidth, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            Height="{Binding DataContext.OperationRadar.CanvasHeight, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            ClipToBounds="False">
+                                        <ItemsControl ItemsSource="{Binding TrailMarkers}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <Canvas />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+
+                                            <ItemsControl.ItemContainerStyle>
+                                                <Style TargetType="ContentPresenter">
+                                                    <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                    <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                                </Style>
+                                            </ItemsControl.ItemContainerStyle>
+
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Width="8"
+                                                          Height="8">
+                                                        <Ellipse Width="8"
+                                                                 Height="8"
+                                                                 Opacity="0.35">
+                                                            <Ellipse.Style>
+                                                                <Style TargetType="Ellipse">
+                                                                    <Setter Property="Fill" Value="#7FF7EBDD"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsFriendly}" Value="False">
+                                                                            <Setter Property="Fill" Value="#8CFFC58A"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Ellipse.Style>
+                                                        </Ellipse>
+
+                                                        <Ellipse Width="4"
+                                                                 Height="4"
+                                                                 HorizontalAlignment="Center"
+                                                                 VerticalAlignment="Center">
+                                                            <Ellipse.Style>
+                                                                <Style TargetType="Ellipse">
+                                                                    <Setter Property="Fill" Value="#F4FFF8"/>
+                                                                    <Setter Property="Stroke" Value="#7EF7A4"/>
+                                                                    <Setter Property="StrokeThickness" Value="0.8"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsFriendly}" Value="False">
+                                                                            <Setter Property="Fill" Value="#FFF4DE"/>
+                                                                            <Setter Property="Stroke" Value="#FFB06B"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Ellipse.Style>
+                                                        </Ellipse>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Canvas>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ItemsControl ItemsSource="{Binding Tracks}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Canvas Width="30"
+                                            Height="30"
+                                            Margin="-15,-15,0,0">
+                                        <Ellipse Width="26"
+                                                 Height="26"
+                                                 Fill="#1039E27E"
+                                                 Stroke="#2C7EF7A4"
+                                                 StrokeThickness="1"
+                                                 Canvas.Left="2"
+                                                 Canvas.Top="2"
+                                                 IsHitTestVisible="False"/>
+
+                                        <Ellipse Width="12"
+                                                 Height="12"
+                                                 Canvas.Left="9"
+                                                 Canvas.Top="9">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="#7EF7A4"/>
+                                                    <Setter Property="Stroke" Value="#DBFFE8"/>
+                                                    <Setter Property="StrokeThickness" Value="1.2"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsFriendly}" Value="False">
+                                                            <Setter Property="Fill" Value="#FFB06B"/>
+                                                            <Setter Property="Stroke" Value="#FFE1C5"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+
+                                        <Ellipse Width="18"
+                                                 Height="18"
+                                                 Canvas.Left="6"
+                                                 Canvas.Top="6"
+                                                 Fill="Transparent"
+                                                 IsHitTestVisible="False">
+                                            <Ellipse.Stroke>
+                                                <MultiBinding Converter="{StaticResource SelectedTrackToStrokeConverter}">
+                                                    <Binding />
+                                                    <Binding Path="DataContext.SelectedTrack"
+                                                             RelativeSource="{RelativeSource AncestorType=UserControl}"/>
+                                                </MultiBinding>
+                                            </Ellipse.Stroke>
+                                            <Ellipse.StrokeThickness>
+                                                <MultiBinding Converter="{StaticResource SelectedTrackToThicknessConverter}">
+                                                    <Binding />
+                                                    <Binding Path="DataContext.SelectedTrack"
+                                                             RelativeSource="{RelativeSource AncestorType=UserControl}"/>
+                                                </MultiBinding>
+                                            </Ellipse.StrokeThickness>
+                                        </Ellipse>
+
+                                        <Button Width="30"
+                                                Height="30"
+                                                Canvas.Left="0"
+                                                Canvas.Top="0"
+                                                Background="Transparent"
+                                                BorderBrush="{x:Null}"
+                                                BorderThickness="0"
+                                                FocusVisualStyle="{x:Null}"
+                                                Cursor="Hand"
+                                                Command="{Binding DataContext.SelectTrackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="Transparent"/>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                    </Canvas>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Canvas>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

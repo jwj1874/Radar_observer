@@ -1,0 +1,38 @@
+# ===== Visual Studio =====
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# ===== Build Results =====
+bin/
+obj/
+Debug/
+Release/
+x64/
+x86/
+
+# ===== Rider / VSCode =====
+.idea/
+.vscode/
+
+# ===== NuGet =====
+*.nupkg
+packages/
+*.nuget.props
+*.nuget.targets
+
+# ===== Logs =====
+*.log
+
+# ===== Windows =====
+Thumbs.db
+Desktop.ini
+
+# ===== Others =====
+*.cache
+*.pdb
+*.ilk
+*.exe
+*.dll

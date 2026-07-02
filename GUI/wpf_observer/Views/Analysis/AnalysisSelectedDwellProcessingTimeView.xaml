@@ -1,0 +1,121 @@
+<UserControl x:Class="wpf_observer.Views.AnalysisSelectedDwellProcessingTimeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="300"
+             d:DesignWidth="300">
+
+    <Border CornerRadius="8"
+            Background="#0B1C24"
+            BorderBrush="#2A5A68"
+            BorderThickness="1"
+            Padding="16">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="1"
+                  Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="{Binding AnalysisSelectedDwellTitleText}"
+                           FontFamily="Bahnschrift SemiCondensed"
+                           FontSize="22"
+                           FontWeight="SemiBold"
+                           Foreground="#E7F6F3"/>
+                <Border Grid.Column="1"
+                        Padding="10,4"
+                        CornerRadius="4"
+                        Background="#142A33"
+                        BorderBrush="#2A5A68"
+                        BorderThickness="1">
+                    <TextBlock Text="{Binding SelectedAnalysisDwell.DwellId, StringFormat=DWELL {0:000000}, TargetNullValue=DWELL --}"
+                               FontFamily="Consolas"
+                               FontSize="11"
+                               Foreground="#72E6E1"/>
+                </Border>
+            </Grid>
+
+            <Grid Grid.Row="2"
+                  Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.ColumnSpan="6"
+                        Margin="0,0,0,24"
+                        CornerRadius="4"
+                        Background="#09161C"
+                        BorderBrush="#214551"
+                        BorderThickness="1"/>
+
+                <Rectangle Grid.ColumnSpan="6"
+                           VerticalAlignment="Bottom"
+                           Height="1"
+                           Margin="14,0,14,24"
+                           Fill="#214551"/>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="6,0,6,0">
+                    <Grid Height="150" Width="32">
+                        <Border VerticalAlignment="Bottom" Height="{Binding SelectedAnalysisPcTimeBarHeight}" CornerRadius="4,4,0,0" Background="#72E6E1"/>
+                    </Grid>
+                    <TextBlock Margin="0,10,0,0" Text="PC" HorizontalAlignment="Center" FontFamily="Consolas" FontSize="11" Foreground="#86A8AE"/>
+                    <TextBlock Text="{Binding SelectedAnalysisPcTimeMilliseconds, StringFormat={}{0:0.000} ms}" HorizontalAlignment="Center" FontFamily="Bahnschrift SemiCondensed" FontSize="12" Foreground="#E7F6F3"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="6,0,6,0">
+                    <Grid Height="150" Width="32">
+                        <Border VerticalAlignment="Bottom" Height="{Binding SelectedAnalysisMtiTimeBarHeight}" CornerRadius="4,4,0,0" Background="#57C8D1"/>
+                    </Grid>
+                    <TextBlock Margin="0,10,0,0" Text="MTI" HorizontalAlignment="Center" FontFamily="Consolas" FontSize="11" Foreground="#86A8AE"/>
+                    <TextBlock Text="{Binding SelectedAnalysisMtiTimeMilliseconds, StringFormat={}{0:0.000} ms}" HorizontalAlignment="Center" FontFamily="Bahnschrift SemiCondensed" FontSize="12" Foreground="#E7F6F3"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="6,0,6,0">
+                    <Grid Height="150" Width="32">
+                        <Border VerticalAlignment="Bottom" Height="{Binding SelectedAnalysisMtdTimeBarHeight}" CornerRadius="4,4,0,0" Background="#3BA8CF"/>
+                    </Grid>
+                    <TextBlock Margin="0,10,0,0" Text="MTD" HorizontalAlignment="Center" FontFamily="Consolas" FontSize="11" Foreground="#86A8AE"/>
+                    <TextBlock Text="{Binding SelectedAnalysisMtdTimeMilliseconds, StringFormat={}{0:0.000} ms}" HorizontalAlignment="Center" FontFamily="Bahnschrift SemiCondensed" FontSize="12" Foreground="#E7F6F3"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="3" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="6,0,6,0">
+                    <Grid Height="150" Width="32">
+                        <Border VerticalAlignment="Bottom" Height="{Binding SelectedAnalysisCfarTimeBarHeight}" CornerRadius="4,4,0,0" Background="#FFB56B"/>
+                    </Grid>
+                    <TextBlock Margin="0,10,0,0" Text="CFAR" HorizontalAlignment="Center" FontFamily="Consolas" FontSize="11" Foreground="#86A8AE"/>
+                    <TextBlock Text="{Binding SelectedAnalysisCfarTimeMilliseconds, StringFormat={}{0:0.000} ms}" HorizontalAlignment="Center" FontFamily="Bahnschrift SemiCondensed" FontSize="12" Foreground="#E7F6F3"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="4" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="6,0,6,0">
+                    <Grid Height="150" Width="32">
+                        <Border VerticalAlignment="Bottom" Height="{Binding SelectedAnalysisClusterTimeBarHeight}" CornerRadius="4,4,0,0" Background="#A7F19A"/>
+                    </Grid>
+                    <TextBlock Margin="0,10,0,0" Text="CLST" HorizontalAlignment="Center" FontFamily="Consolas" FontSize="11" Foreground="#86A8AE"/>
+                    <TextBlock Text="{Binding SelectedAnalysisClusterTimeMilliseconds, StringFormat={}{0:0.000} ms}" HorizontalAlignment="Center" FontFamily="Bahnschrift SemiCondensed" FontSize="12" Foreground="#E7F6F3"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="5" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="6,0,6,0">
+                    <Grid Height="150" Width="32">
+                        <Border VerticalAlignment="Bottom" Height="{Binding SelectedAnalysisTotalTimeBarHeight}" CornerRadius="4,4,0,0" Background="#FFFFFF"/>
+                    </Grid>
+                    <TextBlock Margin="0,10,0,0" Text="TOTAL" HorizontalAlignment="Center" FontFamily="Consolas" FontSize="11" Foreground="#FFFFFF"/>
+                    <TextBlock Text="{Binding SelectedAnalysisTotalProcessingTimeMilliseconds, StringFormat={}{0:0.000} ms}" HorizontalAlignment="Center" FontFamily="Bahnschrift SemiCondensed" FontSize="12" Foreground="#FFFFFF"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

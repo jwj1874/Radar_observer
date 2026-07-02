@@ -1,0 +1,4 @@
+*.dat
+.agents
+.codex
+build/

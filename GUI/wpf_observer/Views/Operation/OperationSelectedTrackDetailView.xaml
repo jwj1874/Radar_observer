@@ -1,0 +1,139 @@
+<UserControl x:Class="wpf_observer.Views.OperationSelectedTrackDetailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+        <Style x:Key="SlimScrollBarStyle" TargetType="ScrollBar">
+            <Setter Property="Width" Value="6"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Background="#6A86A8AE">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border CornerRadius="3" Background="{TemplateBinding Background}"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Height" Value="6"/>
+                    <Setter Property="Width" Value="Auto"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Border CornerRadius="8"
+            Background="#0B1C24"
+            BorderBrush="#2A5A68"
+            BorderThickness="1"
+            Padding="10">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      CanContentScroll="False">
+            <ScrollViewer.Resources>
+                <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBarStyle}"/>
+            </ScrollViewer.Resources>
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="1"
+                           Margin="0,0,0,6"
+                           Text="{Binding TargetDetailTitleText}"
+                           FontFamily="Bahnschrift SemiCondensed"
+                           FontSize="17"
+                           FontWeight="SemiBold"
+                           Foreground="#E7F6F3"/>
+
+                <Border Grid.Row="2"
+                        Padding="9,7"
+                        CornerRadius="4"
+                        Background="#10242D"
+                        BorderBrush="#214551"
+                        BorderThickness="1"
+                        Margin="0,0,0,6">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <TextBlock Text="{Binding SelectedTrack.Id, TargetNullValue=--}"
+                                       FontFamily="Bahnschrift SemiCondensed"
+                                       FontSize="18"
+                                       FontWeight="SemiBold"
+                                       Foreground="#F0FBF8"/>
+                            <TextBlock Margin="0,1,0,0"
+                                       Text="{Binding DetectedTrackLabelText}"
+                                       FontFamily="Consolas"
+                                       FontSize="10"
+                                       Foreground="#86A8AE"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Row="3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Margin="0,0,4,4" Padding="8,4" CornerRadius="4" Background="#10242D" BorderBrush="#214551" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock Text="{Binding VelocityLabelText}" FontFamily="Consolas" FontSize="10" Foreground="#86A8AE"/>
+                            <TextBlock Margin="0,2,0,0" Text="{Binding SelectedTrack.RadialSpeedMetersPerSecond, StringFormat={}{0:F0} m/s, TargetNullValue=--}" FontFamily="Bahnschrift SemiCondensed" FontSize="14" Foreground="#E7F6F3"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Margin="4,0,0,4" Padding="8,4" CornerRadius="4" Background="#10242D" BorderBrush="#214551" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock Text="{Binding HeadingLabelText}" FontFamily="Consolas" FontSize="10" Foreground="#86A8AE"/>
+                            <TextBlock Margin="0,2,0,0" Text="{Binding SelectedTrack.HeadingDirection16, TargetNullValue=--}" FontFamily="Bahnschrift SemiCondensed" FontSize="14" Foreground="#72E6E1"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Row="1" Margin="0,4,4,0" Padding="8,4" CornerRadius="4" Background="#10242D" BorderBrush="#214551" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock Text="{Binding AngleLabelText}" FontFamily="Consolas" FontSize="10" Foreground="#86A8AE"/>
+                            <TextBlock Margin="0,2,0,0" Text="{Binding SelectedTrack.AnglePhiDeg, StringFormat={}{0:F1} deg, TargetNullValue=--}" FontFamily="Bahnschrift SemiCondensed" FontSize="14" Foreground="#E7F6F3"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Row="1" Grid.Column="1" Margin="4,4,4,0" Padding="8,4" CornerRadius="4" Background="#10242D" BorderBrush="#214551" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock Text="{Binding DistanceLabelText}" FontFamily="Consolas" FontSize="10" Foreground="#86A8AE"/>
+                            <TextBlock Margin="0,2,0,0" Text="{Binding SelectedTrack.DistanceMeters, StringFormat={}{0:F0} m, TargetNullValue=--}" FontFamily="Bahnschrift SemiCondensed" FontSize="14" Foreground="#E7F6F3"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </ScrollViewer>
+    </Border>
+</UserControl>
