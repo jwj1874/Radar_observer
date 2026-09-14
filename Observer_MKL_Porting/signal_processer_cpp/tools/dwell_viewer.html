@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Dwell 3D Viewer</title>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f7f8;
+    --fg: #1a1a1a;
+    --panel: #ffffff;
+    --border: #d8d8dc;
+    --accent: #2563eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16171a; --fg: #e8e8ea; --panel: #202126; --border: #34353a; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: -apple-system, "Segoe UI", sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header {
+    padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; white-space: nowrap; }
+  button {
+    background: var(--accent); color: white; border: none; border-radius: 6px;
+    padding: 6px 12px; font-size: 13px; cursor: pointer;
+  }
+  button.secondary { background: var(--panel); color: var(--fg); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #status { font-size: 12px; opacity: 0.7; margin-left: auto; white-space: nowrap; }
+  #scrubRow {
+    padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  #scrub { flex: 1; }
+  #dwellLabel { font-variant-numeric: tabular-nums; font-size: 13px; min-width: 190px; text-align: right; }
+  #plot { flex: 1; min-height: 0; }
+  #empty {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 10px; opacity: 0.7; text-align: center; padding: 20px;
+  }
+  label.opt { font-size: 12px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  input[type=number] { width: 56px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Dwell 3D Viewer</h1>
+    <button id="pickBtn">output 폴더 열기</button>
+    <label class="opt" title="range_doppler_map.bin을 이 값만큼 건너뛰며 다운샘플링 (성능용)">
+      다운샘플 <input type="number" id="stride" value="1" min="1" max="16">
+    </label>
+    <label class="opt" title="dB 표면을 (최대값 + 이 값) 아래로 클리핑">
+      dB floor <input type="number" id="dbFloor" value="-40">
+    </label>
+    <span id="status">폴더를 선택하세요</span>
+  </header>
+  <div id="scrubRow" style="display:none;">
+    <button id="prevBtn" class="secondary">◀</button>
+    <button id="playBtn" class="secondary">▶ 재생</button>
+    <input type="range" id="scrub" min="0" max="0" value="0" step="1">
+    <button id="nextBtn" class="secondary">▶</button>
+    <span id="dwellLabel"></span>
+  </div>
+  <div id="empty">
+    <div style="font-size:36px;">📡</div>
+    <div>radar_dsp_mkl의 <code>output</code> 폴더(여러 <code>dwell_*</code> 하위 폴더가 있는 폴더)를 선택하면<br>
+    슬라이더로 dwell을 스크럽하고 마우스로 드래그해 3D 표면을 회전시킬 수 있어요.</div>
+  </div>
+  <div id="plot" style="display:none;"></div>
+</div>
+
+<script>
+const C_MPS = 299792458.0;
+
+const pickBtn = document.getElementById('pickBtn');
+const statusEl = document.getElementById('status');
+const scrubRow = document.getElementById('scrubRow');
+const scrub = document.getElementById('scrub');
+const dwellLabel = document.getElementById('dwellLabel');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const playBtn = document.getElementById('playBtn');
+const strideInput = document.getElementById('stride');
+const dbFloorInput = document.getElementById('dbFloor');
+const emptyEl = document.getElementById('empty');
+const plotEl = document.getElementById('plot');
+
+let dwells = [];       // [{id, dirName, binFile, metaFile, csvFile}], sorted by id
+let plotReady = false;
+let debounceTimer = null;
+let playTimer = null;
+let currentToken = 0;  // guards against out-of-order async loads while scrubbing fast
+
+// --- folder picking -------------------------------------------------------
+
+function makeFolderInput() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.webkitdirectory = true;
+  input.multiple = true;
+  input.style.display = 'none';
+  document.body.appendChild(input);
+  return input;
+}
+
+pickBtn.addEventListener('click', () => {
+  const input = makeFolderInput();
+  input.addEventListener('change', () => {
+    handleFileList(input.files);
+    input.remove();
+  });
+  input.click();
+});
+
+function handleFileList(fileList) {
+  const byDwell = new Map();
+  for (const file of fileList) {
+    const rel = file.webkitRelativePath || file.name;
+    const m = rel.match(/(?:^|\/)(dwell_(\d+))\/([^\/]+)$/);
+    if (!m) continue;
+    const dirName = m[1];
+    const id = parseInt(m[2], 10);
+    const basename = m[3];
+    if (!byDwell.has(dirName)) byDwell.set(dirName, { id, dirName });
+    const entry = byDwell.get(dirName);
+    if (basename === 'range_doppler_map.bin') entry.binFile = file;
+    else if (basename === 'meta.txt') entry.metaFile = file;
+    else if (basename === 'detections.csv') entry.csvFile = file;
+  }
+
+  dwells = Array.from(byDwell.values())
+    .filter(d => d.binFile)
+    .sort((a, b) => a.id - b.id);
+
+  if (dwells.length === 0) {
+    statusEl.textContent = 'dwell_* 폴더를 찾지 못했습니다. output 폴더를 선택했는지 확인하세요.';
+    return;
+  }
+
+  statusEl.textContent = `${dwells.length}개 dwell 로드됨`;
+  scrub.min = 0;
+  scrub.max = dwells.length - 1;
+  scrub.value = 0;
+  scrubRow.style.display = 'flex';
+  emptyEl.style.display = 'none';
+  plotEl.style.display = 'block';
+  showDwellAt(0);
+}
+
+// --- parsing ---------------------------------------------------------------
+
+async function readText(file) {
+  return await file.text();
+}
+
+async function readArrayBuffer(file) {
+  return await file.arrayBuffer();
+}
+
+function parseMeta(text) {
+  const meta = {};
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (!t || !t.includes('=')) continue;
+    const idx = t.indexOf('=');
+    meta[t.slice(0, idx)] = t.slice(idx + 1);
+  }
+  return meta;
+}
+
+function parseDetections(text) {
+  const rows = text.split('\n').slice(1); // skip header
+  const out = [];
+  for (const row of rows) {
+    const t = row.trim();
+    if (!t) continue;
+    const [rangeBin, dopplerBin, distanceM, speedMps, peakPower] = t.split(',');
+    out.push({
+      rangeBin: parseInt(rangeBin, 10),
+      dopplerBin: parseInt(dopplerBin, 10),
+      distanceM: parseFloat(distanceM),
+      speedMps: parseFloat(speedMps),
+      peakPower: parseFloat(peakPower),
+    });
+  }
+  return out;
+}
+
+// Layout matches radar::io::DetectionMapWriter::write_dwell:
+//   int32 range_bins, int32 doppler_bins,
+//   float32[range_bins*doppler_bins] power_map,
+//   float32[range_bins*doppler_bins] threshold_map,
+//   int32[range_bins*doppler_bins] det_mask
+function parseRangeDopplerMap(buf) {
+  const dv = new DataView(buf);
+  const rangeBins = dv.getInt32(0, true);
+  const dopplerBins = dv.getInt32(4, true);
+  const n = rangeBins * dopplerBins;
+  let offset = 8;
+  const power = new Float32Array(buf, offset, n); offset += n * 4;
+  // threshold_map and det_mask are in the file but unused for the surface plot
+  return { rangeBins, dopplerBins, power };
+}
+
+// --- rendering ---------------------------------------------------------------
+
+function buildAxes(meta, rangeBins, dopplerBins) {
+  const fsHz = parseFloat(meta.fs_hz || '0');
+  const fcHz = parseFloat(meta.fc_hz || '0');
+  const prfHz = parseFloat(meta.prf_hz || '0');
+
+  let rangeAxis, rangeLabel;
+  if (fsHz > 0) {
+    rangeAxis = Array.from({ length: rangeBins }, (_, i) => i * C_MPS / (2 * fsHz));
+    rangeLabel = 'Range (m)';
+  } else {
+    rangeAxis = Array.from({ length: rangeBins }, (_, i) => i);
+    rangeLabel = 'Range bin';
+  }
+
+  let dopplerAxis, dopplerLabel;
+  if (prfHz > 0 && fcHz > 0) {
+    const lambda = C_MPS / fcHz;
+    dopplerAxis = Array.from({ length: dopplerBins }, (_, k) =>
+      ((k - Math.floor(dopplerBins / 2)) * (prfHz / dopplerBins)) * lambda / 2.0);
+    dopplerLabel = 'Velocity (m/s)';
+  } else {
+    dopplerAxis = Array.from({ length: dopplerBins }, (_, k) => k);
+    dopplerLabel = 'Doppler bin';
+  }
+
+  return { rangeAxis, rangeLabel, dopplerAxis, dopplerLabel };
+}
+
+function downsample1D(arr, stride) {
+  if (stride <= 1) return arr;
+  const out = [];
+  for (let i = 0; i < arr.length; i += stride) out.push(arr[i]);
+  return out;
+}
+
+async function showDwellAt(index) {
+  if (index < 0 || index >= dwells.length) return;
+  const myToken = ++currentToken;
+  const d = dwells[index];
+  dwellLabel.textContent = `dwell ${d.id}  (${index + 1}/${dwells.length})`;
+  statusEl.textContent = `dwell ${d.id} 로딩 중...`;
+
+  const [buf, metaText, csvText] = await Promise.all([
+    readArrayBuffer(d.binFile),
+    d.metaFile ? readText(d.metaFile) : Promise.resolve(''),
+    d.csvFile ? readText(d.csvFile) : Promise.resolve(''),
+  ]);
+
+  if (myToken !== currentToken) return; // a newer scrub request superseded this one
+
+  const meta = metaText ? parseMeta(metaText) : {};
+  const detections = csvText ? parseDetections(csvText) : [];
+  const { rangeBins, dopplerBins, power } = parseRangeDopplerMap(buf);
+  const { rangeAxis, rangeLabel, dopplerAxis, dopplerLabel } = buildAxes(meta, rangeBins, dopplerBins);
+
+  const stride = Math.max(1, parseInt(strideInput.value, 10) || 1);
+  const dbFloor = parseFloat(dbFloorInput.value) || -40;
+
+  // power_map is row-major [range][doppler]; build a 2D dB grid, downsampled.
+  let peakDb = -Infinity;
+  const rowsIdx = [];
+  for (let r = 0; r < rangeBins; r += stride) rowsIdx.push(r);
+  const colsIdx = [];
+  for (let c = 0; c < dopplerBins; c += stride) colsIdx.push(c);
+
+  const z = new Array(rowsIdx.length);
+  for (let ri = 0; ri < rowsIdx.length; ri++) {
+    const r = rowsIdx[ri];
+    const row = new Array(colsIdx.length);
+    const base = r * dopplerBins;
+    for (let ci = 0; ci < colsIdx.length; ci++) {
+      const c = colsIdx[ci];
+      const p = power[base + c];
+      const db = 10 * Math.log10(Math.max(p, 1e-20));
+      if (db > peakDb) peakDb = db;
+      row[ci] = db;
+    }
+    z[ri] = row;
+  }
+  const floor = peakDb + dbFloor;
+  for (let ri = 0; ri < z.length; ri++) {
+    for (let ci = 0; ci < z[ri].length; ci++) {
+      if (z[ri][ci] < floor) z[ri][ci] = floor;
+    }
+  }
+
+  const x = downsample1D(dopplerAxis, stride); // Plotly surface: x = columns, y = rows
+  const y = downsample1D(rangeAxis, stride);
+
+  const traces = [{
+    type: 'surface',
+    x, y, z,
+    colorscale: 'Viridis',
+    showscale: true,
+    colorbar: { title: 'Power (dB)', len: 0.6 },
+    contours: { z: { show: false } },
+    name: 'Range-Doppler',
+  }];
+
+  if (detections.length > 0) {
+    traces.push({
+      type: 'scatter3d',
+      mode: 'markers',
+      x: detections.map(d => dopplerAxis[d.dopplerBin] ?? d.dopplerBin),
+      y: detections.map(d => rangeAxis[d.rangeBin] ?? d.rangeBin),
+      z: detections.map(d => 10 * Math.log10(Math.max(d.peakPower, 1e-20)) + 2.0),
+      marker: { size: 5, color: 'red', symbol: 'diamond' },
+      name: `${detections.length} detection(s)`,
+    });
+  }
+
+  const layout = {
+    title: { text: `Range-Doppler map — dwell ${d.id}`, font: { size: 14 } },
+    autosize: true,
+    margin: { l: 0, r: 0, t: 40, b: 0 },
+    scene: {
+      xaxis: { title: dopplerLabel },
+      yaxis: { title: rangeLabel },
+      zaxis: { title: 'Power (dB)' },
+      aspectmode: 'cube',
+    },
+    legend: { x: 0.75, y: 0.95 },
+    uirevision: 'keep-camera', // preserve the user's current drag-rotated camera angle across dwells
+  };
+
+  if (!plotReady) {
+    await Plotly.newPlot(plotEl, traces, layout, { responsive: true });
+    plotReady = true;
+  } else {
+    await Plotly.react(plotEl, traces, layout, { responsive: true });
+  }
+
+  statusEl.textContent = `dwell ${d.id} 표시 중 (${rangeBins}x${dopplerBins}${stride > 1 ? `, 1/${stride} 다운샘플` : ''})`;
+}
+
+// --- scrub / nav controls ---------------------------------------------------
+
+scrub.addEventListener('input', () => {
+  const idx = parseInt(scrub.value, 10);
+  dwellLabel.textContent = `dwell ${dwells[idx]?.id ?? '?'}  (${idx + 1}/${dwells.length}) — 로딩 대기...`;
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => showDwellAt(idx), 90);
+});
+
+prevBtn.addEventListener('click', () => {
+  scrub.value = Math.max(0, parseInt(scrub.value, 10) - 1);
+  showDwellAt(parseInt(scrub.value, 10));
+});
+nextBtn.addEventListener('click', () => {
+  scrub.value = Math.min(dwells.length - 1, parseInt(scrub.value, 10) + 1);
+  showDwellAt(parseInt(scrub.value, 10));
+});
+
+playBtn.addEventListener('click', () => {
+  if (playTimer) {
+    clearInterval(playTimer);
+    playTimer = null;
+    playBtn.textContent = '▶ 재생';
+    return;
+  }
+  playBtn.textContent = '⏸ 정지';
+  playTimer = setInterval(() => {
+    let idx = parseInt(scrub.value, 10) + 1;
+    if (idx >= dwells.length) idx = 0;
+    scrub.value = idx;
+    showDwellAt(idx);
+  }, 400);
+});
+</script>
+</body>
+</html>

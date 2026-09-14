@@ -1,0 +1,23 @@
+sequenceDiagram
+    participant Main as main()
+    participant Pipe as RadarPipeline
+    participant Src as ISignalSource
+    participant PC as IPulseCompressor
+    participant MTI as IMtiFilter
+    participant MTD as IDopplerProcessor
+    participant CFAR as ICfarDetector
+    participant Clu as IClusterer
+    participant Wr as IDetectionMapWriter
+
+    Main->>Pipe: run_one_dwell()
+    Pipe->>Src: receive_dwell()
+    Src-->>Pipe: icd, matched_config, iq
+    Note over Pipe: find_instance(matched_config)
+    Pipe->>PC: process(iq -> pc_out)
+    Pipe->>MTI: process(pc_out -> mti_out)
+    Pipe->>MTD: process(mti_out -> doppler)
+    Pipe->>CFAR: process(doppler -> power/threshold/mask)
+    Pipe->>Clu: process(mask, power, doppler)
+    Clu-->>Pipe: detections
+    Pipe->>Wr: write_dwell(id, config, timing, maps, detections)
+    Pipe-->>Main: true, dwell_id, timing

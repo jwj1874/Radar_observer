@@ -84,21 +84,43 @@ armpl ne10
 
 ## Run
 
-The executable requires two arguments:
+The executable requires six arguments:
 
 ```bash
-./build/<BuildType>/radar_dsp <metadata.csv> <library>
+./build/<BuildType>/radar_dsp <metadata.csv> <library> <ip> <iq_port> <target_port> <graph_port>
 ```
 
-Examples:
+- `metadata.csv`: radar configuration metadata
+- `library`: DSP backend to run (`armpl`, `fftw`, or `ne10`); must have been enabled when the executable was built
+- `ip`: destination IP for outgoing UDP target reports and the TCP graph-data stream
+- `iq_port`: local UDP port the process listens on for incoming IQ data
+- `target_port`: destination UDP port for detected-target reports
+- `graph_port`: destination TCP port for per-dwell graph/visualization data
+
+Example:
 
 ```bash
-./build/Release/radar_dsp ../../data/metadata.csv armpl
-./build/Release/radar_dsp ../../data/metadata.csv ne10
-./build/Release/radar_dsp ../../data/metadata.csv fftw
+./build/Release/radar_dsp ../../data/metadata.csv armpl 192.168.10.3 9000 7777 9999
 ```
 
-The runtime `<library>` must have been enabled when the executable was built.
+## Runtime Data Flow
+
+Each call to `radar_loop()` processes one dwell through Pulse Compression -> MTI -> MTD -> CFAR -> Clustering, then sends results out over two sockets:
+
+- **UDP target socket** (`target_port`): detected target list for the dwell.
+- **TCP graph socket** (`graph_port`): per-dwell diagnostic maps (`rxsig` power, pulse-compressed power, CFAR power/threshold maps, detection mask), downsampled to a fixed 256x128 grid and sent as one blocking `send()` per dwell, right after the target UDP send. There is no batching or reconnect logic — a stalled receiver on `graph_port` will block the next dwell's processing.
+
+IQ data itself is received over a third UDP socket bound to `iq_port`.
+
+## Visualization Server
+
+`scripts/server.py` is a reference TCP server that accepts the `graph_port` stream, decodes the per-dwell maps, prints summary stats, saves each map to `bin_output/`, and can plot them with matplotlib.
+
+```bash
+python3 scripts/server.py
+```
+
+It listens on `0.0.0.0:9999` by default; match `graph_port` in the `radar_dsp` invocation to this port.
 
 ## Direct CMake Build
 
@@ -186,18 +208,51 @@ NE10_DIR=/your/path/to/Ne10 ./build.sh Release ne10
 
 ## Useful Scripts
 
-Network and Linux environment setup:
+Network and Linux environment setup (run as root, tune socket buffers, hugepages, CPU governor):
 
 ```bash
-scripts/set_network.sh
-scripts/set_linux.sh
+sudo scripts/set_network.sh
+sudo scripts/set_linux.sh
 ```
 
-Benchmark script:
+Drop page cache before a benchmark run:
 
 ```bash
-scripts/bench.sh
+sudo scripts/bench.sh
 ```
+
+Reference TCP visualization server for the graph-data stream:
+
+```bash
+python3 scripts/server.py
+```
+
+`radar_dsp.service` is a sample systemd unit for running `radar_dsp` as a service.
+
+Real-time execution helpers at the repo root (edit `LIBRARY`/`IP`/ports at the top of each script to match your setup):
+
+- `run.sh`: shields CPUs 1-3 (`cset shield`), pins OpenMP threads to those cores, and runs the release binary under `chrt -f 99` (requires `sudo`).
+- `record.sh`: runs the debug binary under `perf record` and writes `test/record.out`.
+- `stat.sh`: runs the debug binary under `perf stat -d` and writes `test/stat.out`.
+
+## Testing
+
+`test/` contains a lightweight C unit-test suite (`test_framework.h`, `test.c`) built independently of the main executable.
+
+```bash
+./test/build_test.sh
+```
+
+This configures and builds a `test_radar_dsp` binary in `test/build/` (Debug, ARMPL backend by default; override with the `ARMPL_DIR` env var) and runs it.
+
+## Documentation
+
+Design notes and diagrams live under `docs/`:
+
+- `docs/radar-factory-pattern.md`
+- `docs/radar-class-diagram.md`
+- `docs/radar_sequence_diagram.md`
+- `docs/radar-cfar-bridge-factory.md`
 
 ## CMake Options
 

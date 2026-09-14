@@ -17,7 +17,7 @@ private:
     std::vector<float*> iqAddrs_;
 
 public:
-    PacketHandler(void* base, size_t fileSize);
+    explicit PacketHandler(void* base, size_t fileSize);
     ~PacketHandler();
 
     size_t getNumDwell();

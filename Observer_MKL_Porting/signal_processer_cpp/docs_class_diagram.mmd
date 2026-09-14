@@ -1,0 +1,93 @@
+classDiagram
+    direction LR
+
+    class RadarPipeline {
+        -source_: unique_ptr~ISignalSource~
+        -instances_: vector~Instance~
+        -writer_: unique_ptr~IDetectionMapWriter~
+        +run_one_dwell(dwell_id*, timing*) bool
+    }
+    class Instance {
+        +config: RadarConfig
+        +pc: unique_ptr~IPulseCompressor~
+        +mti: unique_ptr~IMtiFilter~
+        +mtd: unique_ptr~IDopplerProcessor~
+        +cfar: unique_ptr~ICfarDetector~
+        +cluster: unique_ptr~IClusterer~
+    }
+
+    class ISignalSource {
+        <<interface>>
+        +receive_dwell(icd, config, iq) bool
+    }
+    class IPulseCompressor {
+        <<interface>>
+        +process(x, y, elapsed)
+        +out_fast_time() int
+    }
+    class IMtiFilter {
+        <<interface>>
+        +process(x, y, elapsed)
+    }
+    class IDopplerProcessor {
+        <<interface>>
+        +process(mti_out, result, elapsed)
+    }
+    class ICfarDetector {
+        <<interface>>
+        +process(doppler, power, threshold, mask, elapsed)
+    }
+    class IClusterer {
+        <<interface>>
+        +process(mask, power, doppler, max, elapsed) vector~Detection~
+    }
+    class IDetectionMapWriter {
+        <<interface>>
+        +write_dwell(id, config, timing, maps, detections)
+    }
+
+    class UdpSignalSource {
+        +configs() vector~RadarConfig~
+    }
+    class MklPulseCompressor
+    class MklMtiFilter
+    class MklDopplerProcessor
+    class NaiveCfarDetector
+    class NaiveClusterer
+    class DetectionMapWriter
+
+    class FftPlan {
+        <<RAII>>
+        DFTI descriptor
+    }
+    class AlignedBuffer~T~ {
+        <<RAII>>
+        mkl_malloc/mkl_free
+    }
+    class UdpServerSocket {
+        <<RAII>>
+        socket fd + SO_RCVBUF
+    }
+
+    RadarPipeline "1" *-- "1" ISignalSource
+    RadarPipeline "1" *-- "1..*" Instance
+    RadarPipeline "1" *-- "1" IDetectionMapWriter
+    Instance *-- IPulseCompressor
+    Instance *-- IMtiFilter
+    Instance *-- IDopplerProcessor
+    Instance *-- ICfarDetector
+    Instance *-- IClusterer
+
+    UdpSignalSource ..|> ISignalSource
+    MklPulseCompressor ..|> IPulseCompressor
+    MklMtiFilter ..|> IMtiFilter
+    MklDopplerProcessor ..|> IDopplerProcessor
+    NaiveCfarDetector ..|> ICfarDetector
+    NaiveClusterer ..|> IClusterer
+    DetectionMapWriter ..|> IDetectionMapWriter
+
+    UdpSignalSource o-- UdpServerSocket
+    MklPulseCompressor o-- FftPlan
+    MklPulseCompressor o-- AlignedBuffer
+    MklDopplerProcessor o-- FftPlan
+    MklDopplerProcessor o-- AlignedBuffer
